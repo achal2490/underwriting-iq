@@ -1,0 +1,5 @@
+duckdb>=1.2,<3
+pydantic>=2.10,<3
+pytest>=8,<10
+langgraph>=1,<2
+langchain-openai>=1,<2
