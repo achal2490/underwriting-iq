@@ -1,0 +1,20 @@
+name: Investigation verification
+on:
+  push:
+    branches: ['feature/agentic-investigation']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m underwriting.generate history.duckdb
+      - run: python -c "import duckdb; c=duckdb.connect('history.duckdb', read_only=True); print(c.execute('select count(*) as eligible, count(*) filter(where stp) as stp from stp_eligible').fetchall())"
