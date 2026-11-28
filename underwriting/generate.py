@@ -12,13 +12,14 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 from .config import SCREENS, configuration
-from .engine import execute, select_rule_set
+from .engine import Aggregation, execute, select_rule_set
 
 INSURER = "Juniper Lantern Life (fictional)"
 PRODUCTS = ("Term Life", "Whole Life", "Critical Illness")
 CHANNELS = ("Broker", "Direct Web", "Phone", "Partner", "Tied Advisor")
 REGIONS = ("North", "East", "South", "West")
 ORIGIN = datetime(2026, 1, 1)
+AGGREGATION = Aggregation()
 
 
 def encoded(value):
@@ -40,11 +41,12 @@ def write_config(db, sets):
     questions = {node.question.id: node.question for rule in rules.values()
                  for node in rule.nodes.values() if node.question}
     insert(db, "rule_sets", [(item.id, item.product, "Illustrative underwriting", item.version,
-                             item.start, item.end, "effective") for item in sets])
+                             item.start, item.end, "effective", AGGREGATION.model_dump_json()) for item in sets])
     insert(db, "rules", [(rule.id, rule.key, rule.name, rule.category,
                          f"Fictional {rule.name.lower()} screening", rule.version,
                          rule.node_id(rule.root), "configured") for rule in rules.values()])
-    insert(db, "rule_set_members", [(item.id, rule.id, i, None)
+    insert(db, "rule_set_members", [(item.id, rule.id, i, item.activation_conditions[rule.key].model_dump_json()
+                                     if rule.key in item.activation_conditions else None)
                                     for item in sets for i, rule in enumerate(item.rules, 1)])
     categories = {node.question.id: rule.category for rule in rules.values()
                   for node in rule.nodes.values() if node.question}
@@ -140,15 +142,16 @@ def run_seed(db, count, seed):
                 start = submitted + timedelta(minutes=number*12)
                 omit = number == 1 if repeat else incomplete
                 result = execute(config, lambda question: None if omit and question.key == "blood_pressure_gate"
-                                 else values[question.key])
+                                 else values[question.key], AGGREGATION, {"sum_assured": assured})
                 completed = start + timedelta(seconds=len(result.events)+1) if result.decision else None
                 rows["underwriting_runs"].append((run_id, app_id, config.id, number, start, completed,
                                                  "completed" if completed else "incomplete"))
+                event_times = {event[1]: start+timedelta(seconds=i) for i, event in enumerate(result.events, 1)}
                 for seq, (node_id, question, answer) in enumerate(result.responses, 1):
                     response_id += 1
                     option = f"{question.id}/{answer}" if question.kind == "single" and answer is not None else None
                     rows["application_responses"].append((response_id, app_id, run_id, question.id, node_id,
-                        option, encoded(answer), start+timedelta(seconds=seq) if answer is not None else None, seq))
+                        option, encoded(answer), event_times[node_id] if answer is not None else None, seq))
                 reasons = set()
                 for seq, (rule_id, node_id, edge_id, value, reason) in enumerate(result.events, 1):
                     event_id += 1
