@@ -34,7 +34,7 @@ CREATE TABLE applications (
 CREATE TABLE rule_sets (
  rule_set_id VARCHAR PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES insurance_products(product_id),
  rule_set_name VARCHAR NOT NULL, version INTEGER NOT NULL CHECK (version > 0),
- effective_from DATE NOT NULL, effective_to DATE, status VARCHAR NOT NULL,
+ effective_from DATE NOT NULL, effective_to DATE, status VARCHAR NOT NULL, aggregation_config JSON NOT NULL,
  UNIQUE (product_id, version), CHECK (effective_to IS NULL OR effective_to > effective_from)
 );
 CREATE TABLE rules (
