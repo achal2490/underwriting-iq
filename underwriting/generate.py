@@ -181,8 +181,8 @@ def run_seed(db, count, seed):
                 rows["applications"].append(app)
             else:
                 rows["repeat_applications"].append(app)
-        insert(db, "applications", rows.pop("applications"))
-        for app in rows.pop("repeat_applications"):
+        insert(db, "applications", rows.pop("applications", []))
+        for app in rows.pop("repeat_applications", []):
             insert(db, "applications", [app])
         for table, data in rows.items():
             insert(db, table, data)
