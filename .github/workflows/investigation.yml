@@ -16,5 +16,13 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m pytest -q
-      - run: python -m underwriting.generate history.duckdb
-      - run: python -c "import duckdb; c=duckdb.connect('history.duckdb', read_only=True); print(c.execute('select count(*) as eligible, count(*) filter(where stp) as stp from stp_eligible').fetchall())"
+      - name: Generate the seed-417 history
+        run: python -m underwriting.generate history.duckdb --applications 1000 --seed 417
+      - name: Evaluate both workflows on the same history
+        run: python -m evaluation.compare history.duckdb --live
+      - name: Upload aggregate results and synthetic evidence traces
+        uses: actions/upload-artifact@v4
+        with:
+          name: underwriting-investigation
+          path: runs/*.json
+          retention-days: 14
