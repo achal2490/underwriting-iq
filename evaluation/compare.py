@@ -34,7 +34,9 @@ def assess(path, report):
             keys.add(key)
             # Cross-check using application-level join and independent grouped counts.
             rows = reference.rows("""
-                SELECT DISTINCT a.application_id, f.decision, f.premium_loading_pct
+                SELECT DISTINCT a.application_id, f.decision, f.premium_loading_pct,
+                    (SELECT count(DISTINCT reasons.referral_reason_code) FROM rule_execution_events reasons
+                     WHERE reasons.run_id=r.run_id AND reasons.referral_reason_code IS NOT NULL) AS triggers
                 FROM applications a JOIN latest_runs r USING(application_id)
                 JOIN automated_decisions d USING(run_id)
                 LEFT JOIN final_underwriting_decisions f ON r.run_id=f.run_id
@@ -47,17 +49,21 @@ def assess(path, report):
                   AND q.logical_question_id=? AND q.response_type='text'
                   AND lower(trim(json_extract_string(p.response_value,'$')))=?
             """, list(key))
-            decisions, ratings = {}, {}
+            decisions, ratings, isolated = {}, {}, {}
             for row in rows:
                 decision = row["decision"] or "missing"
                 decisions[decision] = decisions.get(decision, 0) + 1
+                if row["triggers"] == 1:
+                    isolated[decision] = isolated.get(decision, 0) + 1
                 if decision == "rated":
                     rating = row["premium_loading_pct"]
                     ratings[rating] = ratings.get(rating, 0) + 1
             checks.append({"candidate": key,
                            "numeric_counts_match": len(rows) == item.historical_cohort_size
                                and decisions == item.final_decision_distribution
-                               and ratings == item.premium_rating_distribution,
+                               and ratings == item.premium_rating_distribution
+                               and isolated == item.single_trigger_evidence
+                               and isolated.get("standard", 0) == item.potential_stp.convertible,
                            "evidence_references_resolve": set(item.evidence_references).issubset(refs)})
     return {
         "status": report.status, "scored": True, "discovered": len(keys),
