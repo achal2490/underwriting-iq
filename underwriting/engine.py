@@ -164,6 +164,7 @@ class RuleSet(Model):
     start: date
     end: date | None = None
     rules: tuple[Rule, ...]
+    activation_conditions: dict[str, Predicate] = Field(default_factory=dict)
 
     @property
     def id(self):
@@ -175,6 +176,8 @@ class RuleSet(Model):
             raise ValueError("Invalid rule set window")
         if len({rule.key for rule in self.rules}) != len(self.rules):
             raise ValueError("Multiple versions of a rule in one rule set")
+        if set(self.activation_conditions) - {rule.key for rule in self.rules}:
+            raise ValueError("Activation supplied for a rule outside the rule set")
         return self
 
 
@@ -221,10 +224,14 @@ class Execution(Model):
 
 
 def execute(config: RuleSet, provider: Callable[[Question], Answer],
-            aggregation: Aggregation = Aggregation()) -> Execution:
+            aggregation: Aggregation = Aggregation(),
+            application: dict[str, Answer] | None = None) -> Execution:
     responses, events, outcomes = [], [], []
     incomplete = False
     for rule in config.rules:
+        activation = config.activation_conditions.get(rule.key)
+        if activation is not None and not activation.matches(application or {}):
+            continue
         context: dict[str, Answer] = {}
         key = rule.root
         while True:
