@@ -30,6 +30,7 @@ class Opportunity(Typed):
     historical_cohort_size: Count
     final_decision_distribution: dict[str, Count]
     premium_rating_distribution: dict[int, Count]
+    single_trigger_evidence: dict[str, Count]
     coverage_gap: str
     proposed_amendment: str
     additional_referral_triggers: dict[str, Count]
@@ -70,11 +71,12 @@ def opportunity(call: Callable, candidate: Candidate, period: Period, investigat
     args = Cohort(**period.model_dump(), rule=candidate.rule, pattern=candidate.pattern).model_dump(mode="json")
     decisions = read(call, "cohort_outcomes", args, refs)
     count = decisions["size"]
-    missing = decisions["decisions"].get("missing", 0)
-    completed = count - missing
-    standard = decisions["decisions"].get("standard", 0)
+    isolated = read(call, "cohort_outcomes", {**args, "trigger_scope": "single"}, refs)
+    missing = isolated["decisions"].get("missing", 0)
+    completed = isolated["size"] - missing
+    standard = isolated["decisions"].get("standard", 0)
     if (completed < MIN_COMPLETED or standard / completed < MIN_STANDARD_SHARE
-            or missing / count > MAX_MISSING_SHARE):
+            or missing / isolated["size"] > MAX_MISSING_SHARE):
         return None
     rules = read(call, "rule_definition", {"rule": candidate.rule}, refs)["rows"]
     questions = read(call, "questionnaire", {"question": candidate.pattern.question}, refs)["rows"]
@@ -104,6 +106,7 @@ def opportunity(call: Callable, candidate: Candidate, period: Period, investigat
         title=f"Review a specific option under {rules[0]['name']}", referral_rules=[candidate.rule],
         response_pattern=candidate.pattern, historical_cohort_size=count,
         final_decision_distribution=decisions["decisions"], premium_rating_distribution=decisions["ratings"],
+        single_trigger_evidence=isolated["decisions"],
         coverage_gap="Each inspected version requests free text and routes the answer to referral by default.",
         proposed_amendment="Prototype a dedicated structured option for the observed declaration. "
                            "Keep unknown, ambiguous and concurrent risk triggers on their existing paths, "
@@ -113,6 +116,7 @@ def opportunity(call: Callable, candidate: Candidate, period: Period, investigat
         evidence_limitations=[
             "Exact normalized-text matching does not establish that declarations describe equivalent risks.",
             "Manual decisions and ratings do not establish rationale or actuarial safety.",
+            "Qualification uses only single-trigger cases. The full cohort above includes overlaps. "
             "Missing outcomes and selection effects can alter the apparent consistency.",
             "Historical candidate estimate only. Insurer policy and deterministic replay are outstanding.",
         ],
