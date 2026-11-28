@@ -1,5 +1,4 @@
 from datetime import date
-import json
 
 import duckdb
 import pytest
@@ -8,6 +7,7 @@ from pydantic import ValidationError
 from underwriting.config import configuration
 from underwriting.engine import Aggregation, Edge, Node, Outcome, Rule, aggregate, execute, select_rule_set
 from underwriting.generate import declarations, generate
+from underwriting.replay import verify
 from random import Random
 
 
@@ -90,17 +90,10 @@ def test_reproducibility_and_integrity(history):
 
 def test_historical_replay(history):
     with duckdb.connect(str(history[0]), read_only=True) as db:
-        run_id, rule_set_id, action, loading = db.execute("""
-            SELECT r.run_id, r.rule_set_id, d.decision, d.premium_loading_pct
-            FROM underwriting_runs r JOIN automated_decisions d USING(run_id)
-            ORDER BY r.run_id DESC LIMIT 1
-        """).fetchone()
-        config = next(item for item in configuration() if item.id == rule_set_id)
-        answers = {key: json.loads(value) for key, value in db.execute("""
-            SELECT question_id, response_value FROM application_responses WHERE run_id=?""", [run_id]
-        ).fetchall()}
-        actual = execute(config, lambda q: answers[q.id])
-        assert (actual.decision.action, actual.decision.loading) == (action, loading)
-        assert [e[2] for e in actual.events] == [r[0] for r in db.execute("""
-            SELECT selected_edge_id FROM rule_execution_events WHERE run_id=? ORDER BY execution_sequence
-        """, [run_id]).fetchall()]
+        runs = db.execute("""
+            SELECT min(run_id) FROM underwriting_runs GROUP BY rule_set_id, execution_status
+        """).fetchall()
+        assert len(runs) > 2
+        for (run_id,) in runs:
+            outcome = verify(db, run_id)
+            assert outcome["decision_matches"] and outcome["events_match"], outcome
