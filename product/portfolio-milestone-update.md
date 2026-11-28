@@ -12,7 +12,7 @@ Underwriting IQ is an independent AI product experiment for proactive referral o
 
 ## Measured on the seed-417 demonstration
 
-The platform generated 1,000 applications across six months. Of 972 completed eligible applications, 737 completed automatically, producing **75.82% synthetic STP**. Fifty-two referred applications had multiple referral triggers. The baseline identified two of two designed candidate patterns. The scripted graph identified one. Both produced zero false positives on the initial benchmark and reported cohort numbers that agreed with an independent cross-check. The OpenAI path was implemented and covered by an offline adapter test. Live investigation remains unmeasured because API credentials were unavailable. [GitHub Actions benchmark](https://github.com/achal2490/underwriting-iq/actions/runs/46087350572)
+The platform generated 1,000 applications across six months. Of 972 completed eligible applications, 737 completed automatically, producing **75.82% synthetic STP**. Fifty-two referred applications had multiple referral triggers. The baseline identified two of two designed candidate patterns. The scripted graph identified one. GitHub Actions passed 23 automated tests. Both workflows produced zero false positives on the initial benchmark and reported cohort numbers that agreed with an independent cross-check. The OpenAI path was implemented and covered by an offline adapter test. Live investigation remains unmeasured because API credentials were unavailable. [GitHub Actions benchmark](https://github.com/achal2490/underwriting-iq/actions/runs/46087447384)
 
 ## Decision-tree visual for the case study
 
