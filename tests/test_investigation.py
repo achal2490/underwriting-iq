@@ -106,3 +106,35 @@ def test_baseline_and_scripted_agent(database, monkeypatch):
     with Tools(database) as tools:
         unavailable = investigate(tools)
     assert unavailable.status == "unavailable" and unavailable.tool_trace == []
+
+
+def test_openai_adapter_usage_and_cost_without_network(database, monkeypatch):
+    from iq import agent
+
+    calls = []
+    scripted = agent.ScriptedModel()
+
+    class Gateway:
+        def __init__(self, **kwargs):
+            assert kwargs["model"] == "adapter-test"
+            assert kwargs["max_retries"] == 0
+
+        def bind_tools(self, definitions, **kwargs):
+            assert len(definitions) == len(REGISTRY) + 1
+            assert kwargs["parallel_tool_calls"] is False
+            return self
+
+        def invoke(self, messages):
+            calls.append(messages)
+            result = scripted.invoke(messages)
+            result.usage_metadata = {"input_tokens":100, "output_tokens":20, "total_tokens":120}
+            return result
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setattr(agent, "ChatOpenAI", Gateway)
+    with Tools(database) as tools:
+        report = agent.investigate(tools, model_name="adapter-test", input_price=1, output_price=3)
+    assert report.model_identifier == "adapter-test" and len(calls) == 6
+    assert report.input_tokens == 600 and report.output_tokens == 120
+    assert report.estimated_cost_usd == pytest.approx(.00096)
+    assert report.status in ("completed", "abstained")
