@@ -69,8 +69,8 @@ def write_config(db, sets):
 
 def declarations(rng):
     values = {}
-    field_worker = rng.random() < .17
-    hobby = rng.random() < (.22 if field_worker else .09)
+    field_worker = rng.random() < .145
+    hobby = rng.random() < (.18 if field_worker else .075)
     values["activity_types"] = ["walking", "other"] if hobby else ["walking", "swimming"]
     if hobby:
         values["activity_description"] = rng.choices(
@@ -84,7 +84,7 @@ def declarations(rng):
             [47, 26, 14, 13]
         )[0]
     for key, category, _, _, threshold, _, options in SCREENS:
-        chance = .13 if key == "nicotine" else .045
+        chance = .13 if key == "nicotine" else .032
         if key == "eligibility":
             chance = .007
         if key == "heights" and values.get("occupation_description") == "industrial rope access":
