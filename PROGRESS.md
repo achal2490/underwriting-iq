@@ -18,7 +18,9 @@ The verified seed-417 history spans January through June 2026. It contains 1,000
 | Postpone | 9 | 25 |
 | Total | 737 | 235 |
 
-Twenty-eight applications remain unresolved, including 17 referred applications without a final outcome and 11 incomplete latest runs. Monthly STP ranged from 72.11% to 79.75%. Product STP was 75.27% for Term Life, 76.44% for Whole Life and 76.64% for Critical Illness. Channel STP ranged from 70.97% for Phone to 78.51% for Broker. See [the benchmark and artifact](https://github.com/achal2490/underwriting-iq/actions/runs/46087350572).
+Twenty-eight applications remain unresolved, including 17 referred applications without a final outcome and 11 incomplete latest runs. Monthly STP ranged from 72.11% to 79.75%. Product STP was 75.27% for Term Life, 76.44% for Whole Life and 76.64% for Critical Illness. Channel STP ranged from 70.97% for Phone to 78.51% for Broker. See [the benchmark and artifact](https://github.com/achal2490/underwriting-iq/actions/runs/46087447384).
+
+GitHub Actions reported **23 passed**. Coverage includes integrity, historical version selection, branching, multiple referral triggers, reruns, stored replay, read-only contracts, deduplicated STP estimates, and offline OpenAI adapter accounting.
 
 ## Initial comparison
 
@@ -30,7 +32,7 @@ Twenty-eight applications remain unresolved, including 17 referred applications 
 | Labelled negatives left unproposed | 3 of 3 | 3 of 3 |
 | Findings with matching independent counts and resolvable references | 2 of 2 | 1 of 1 |
 | Tool calls including evidence verification | 33 | 13 |
-| Investigation latency in the recorded runner | 239 ms | 120 ms |
+| Investigation latency in the recorded runner | 302 ms | 155 ms |
 | Model tokens and API cost | 0 / $0 | 0 / $0 |
 
 The occupation finding matched 71 applications mentioning ground-level inventory checks. Its single-trigger slice contained 48 standard, one rated, one postponed and three missing outcomes. The activity finding matched 33 applications mentioning guided hill walking. Its single-trigger slice contained 16 standard and three missing outcomes. The union estimates a maximum historical conversion of 64 applications under the stated assumptions, or 6.58 percentage points on this denominator. This is a candidate estimate. No proposed amendment was run through deterministic replay. Historical replay reproduced the existing rule paths and automated decisions for the representative examples.
