@@ -87,6 +87,8 @@ def main():
     with Tools(args.database) as tools:
         probe = [{"rule": rule, "question": question, "text": value, "outcomes": tools.call(
             "cohort_outcomes", {"rule": rule, "pattern": {"question": question, "text": value}}).get("data"),
+            "isolated": tools.call("cohort_outcomes", {"rule": rule, "trigger_scope": "single",
+                "pattern": {"question": question, "text": value}}).get("data"),
             "overlap": tools.call("overlapping_referrals",
                 {"rule": rule, "pattern": {"question": question, "text": value}}).get("data")}
             for rule, question, value in sorted(EXPECTED | NEGATIVE)]
@@ -115,7 +117,7 @@ def main():
             "tool_calls": len(report.tool_trace), "total_impact": report.total_impact.model_dump() if report.total_impact else None,
             "findings": [{k: v for k, v in item.model_dump(mode="json").items() if k in (
                 "response_pattern","historical_cohort_size","final_decision_distribution",
-                "premium_rating_distribution","additional_referral_triggers","potential_stp")}
+                "premium_rating_distribution","additional_referral_triggers","potential_stp","single_trigger_evidence")}
                 for item in report.findings],
         }
     write("comparison", summary_results)
