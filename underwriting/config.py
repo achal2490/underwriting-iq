@@ -86,5 +86,7 @@ def configuration():
     return tuple(RuleSet(product=product, version=version,
                          start=date(2026, 1, 1) if version == 1 else split,
                          end=split if version == 1 else None,
-                         rules=common + (activity, occupation[version - 1]))
+                         rules=common + (activity, occupation[version - 1]),
+                         activation_conditions={"cover_ratio": Predicate(
+                             field="sum_assured", op="gte", value=25000)})
                  for product in (1, 2, 3) for version in (1, 2))
