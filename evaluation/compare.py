@@ -84,6 +84,14 @@ def main():
     with Tools(args.database) as tools:
         summary = inspect_summary(tools)
     write("dataset", summary)
+    with Tools(args.database) as tools:
+        probe = [{"rule": rule, "question": question, "text": value, "outcomes": tools.call(
+            "cohort_outcomes", {"rule": rule, "pattern": {"question": question, "text": value}}).get("data"),
+            "overlap": tools.call("overlapping_referrals",
+                {"rule": rule, "pattern": {"question": question, "text": value}}).get("data")}
+            for rule, question, value in sorted(EXPECTED | NEGATIVE)]
+    write("benchmark-cohorts", probe)
+    print("Offline benchmark cohort diagnostics", json.dumps(probe))
     summary_results = {}
     for mode in ("baseline", "mock", "openai"):
         started = perf_counter()
