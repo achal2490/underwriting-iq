@@ -17,12 +17,14 @@ def load_rule_set(db, rule_set_id):
         raise ValueError("Historical rule set does not exist")
     product, version, start, end = metadata
     definitions = db.execute("""
-        SELECT r.rule_id, logical_rule_id, rule_name, rule_category, version, root_node_id
+        SELECT r.rule_id, logical_rule_id, rule_name, rule_category, version, root_node_id, m.activation_condition
         FROM rule_set_members m JOIN rules r USING(rule_id)
         WHERE m.rule_set_id=? ORDER BY execution_order
     """, [rule_set_id]).fetchall()
-    rules = []
-    for rule_id, key, name, category, rule_version, root in definitions:
+    rules, activation = [], {}
+    for rule_id, key, name, category, rule_version, root, condition in definitions:
+        if condition:
+            activation[key] = Predicate.model_validate_json(condition)
         nodes = {}
         entries = db.execute("""
             SELECT node_id, node_type, n.question_id, expression, outcome_action, outcome_parameters,
@@ -54,11 +56,15 @@ def load_rule_set(db, rule_set_id):
             )
         rules.append(Rule(key=key,name=name,category=category,version=rule_version,
                           root=root.removeprefix(rule_id+"/"),nodes=nodes))
-    return RuleSet(product=product,version=version,start=start,end=end,rules=tuple(rules))
+    return RuleSet(product=product,version=version,start=start,end=end,rules=tuple(rules),activation_conditions=activation)
 
 
 def replay(db, run_id):
-    run = db.execute("SELECT rule_set_id FROM underwriting_runs WHERE run_id=?", [run_id]).fetchone()
+    run = db.execute("""
+        SELECT r.rule_set_id, s.aggregation_config, a.sum_assured::DOUBLE
+        FROM underwriting_runs r JOIN rule_sets s USING(rule_set_id)
+        JOIN applications a ON a.application_id=r.application_id WHERE r.run_id=?
+    """, [run_id]).fetchone()
     if run is None:
         raise ValueError("Run does not exist")
     config = load_rule_set(db, run[0])
@@ -73,8 +79,8 @@ def replay(db, run_id):
             raise ValueError("Replay presented a different historical question sequence")
         return json.loads(value) if value is not None else None
 
-    # Replay aggregation is explicitly versioned with the initial dataset schema.
-    reconstructed = execute(config, recorded_answer, Aggregation())
+    aggregation = Aggregation.model_validate_json(run[1])
+    reconstructed = execute(config, recorded_answer, aggregation, {"sum_assured": run[2]})
     if next(answers, None) is not None:
         raise ValueError("Replay omitted at least one recorded question")
     return reconstructed
