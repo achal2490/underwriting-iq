@@ -5,7 +5,8 @@ from pathlib import Path
 from time import perf_counter
 
 from iq.agent import investigate
-from iq.inspect import inspect_summary
+from iq.inspect import inspect_summary, journey
+from underwriting.replay import verify
 from iq.investigate import baseline
 from iq.tools import Tools
 
@@ -83,6 +84,24 @@ def main():
 
     with Tools(args.database) as tools:
         summary = inspect_summary(tools)
+        examples = {}
+        for kind, app_id in summary["representative_journeys"].items():
+            if app_id is None:
+                continue
+            detail = journey(tools, app_id)
+            examples[kind] = {"application_id": app_id, "runs": [{
+                "run_id": run["run_id"], "rule_set": run["rule_set_id"],
+                "status": run["execution_status"],
+                "presented": len(run["responses"]),
+                "unanswered": sum(response["answered_at"] is None for response in run["responses"]),
+                "referral_reasons": sorted({event["referral_reason_code"] for event in run["events"]
+                                            if event["referral_reason_code"]}),
+                "automated": run["automated"]["decision"] if run["automated"] else None,
+                "final": run["final"]["decision"] if run["final"] else None,
+                "final_source": run["final"]["decision_source"] if run["final"] else None,
+                "historical_replay": verify(tools.db, run["run_id"]),
+            } for run in detail["runs"]]}
+        summary["journey_evidence"] = examples
     write("dataset", summary)
     with Tools(args.database) as tools:
         probe = [{"rule": rule, "question": question, "text": value, "outcomes": tools.call(
@@ -114,7 +133,10 @@ def main():
             "evaluation_seconds_including_verification": round(perf_counter()-started, 6),
             "input_tokens": report.input_tokens, "output_tokens": report.output_tokens,
             "estimated_cost_usd": report.estimated_cost_usd, "model_identifier": report.model_identifier,
-            "tool_calls": len(report.tool_trace), "total_impact": report.total_impact.model_dump() if report.total_impact else None,
+            "tool_calls": len(report.tool_trace),
+            "selected_tools": [row["tool"] for row in report.tool_trace],
+            "agent_routes": [row["route"] for row in report.agent_trace],
+            "total_impact": report.total_impact.model_dump() if report.total_impact else None,
             "findings": [{k: v for k, v in item.model_dump(mode="json").items() if k in (
                 "response_pattern","historical_cohort_size","final_decision_distribution",
                 "premium_rating_distribution","additional_referral_triggers","potential_stp","single_trigger_evidence")}
