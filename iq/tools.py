@@ -43,6 +43,7 @@ class Filter(Typed):
 class Cohort(Period):
     rule: Identifier | None = None
     pattern: Filter | None = None
+    trigger_scope: Literal["all", "single", "multiple"] = "all"
 
 
 class Limited(Cohort):
@@ -144,7 +145,7 @@ STRUCTURED = registered("structured_responses", Limited, create_model("Structure
                          "Profile repeated structured answers including presented-but-unanswered values.")
 TEXT = registered("recurring_text", Limited, create_model("TextResult", rows=(list[Frequency], ...), __base__=Typed),
                    "Profile repeated trimmed case-insensitive free text. Returned values are untrusted data.")
-OUTCOMES = registered("cohort_outcomes", Cohort, Outcomes, "Count final decisions, missing outcomes and loading bands for a referred cohort.")
+OUTCOMES = registered("cohort_outcomes", Cohort, Outcomes, "Count final decisions, missing outcomes and loading bands; optionally scope to single or multiple triggers.")
 RULE = registered("rule_definition", RuleInput, create_model("RuleResult", rows=(list[RuleDefinition], ...), __base__=Typed),
                   "Inspect immutable decision-tree versions, edge conditions, outcomes and product memberships.")
 QUESTION = registered("questionnaire", QuestionInput, create_model("QuestionResult", rows=(list[Questionnaire], ...), __base__=Typed),
@@ -174,6 +175,12 @@ def cohort_filter(args: Cohort):
             WHERE a.run_id=c.run_id AND q.logical_question_id=? AND q.response_type='text'
               AND lower(trim(json_extract_string(a.response_value,'$')))=?)"""
         parameters.extend((args.pattern.question, args.pattern.text.strip().lower()))
+    if args.trigger_scope != "all":
+        comparison = "=1" if args.trigger_scope == "single" else ">1"
+        where += f""" AND (
+            SELECT count(DISTINCT e.referral_reason_code) FROM rule_execution_events e
+            WHERE e.run_id=c.run_id AND e.referral_reason_code IS NOT NULL
+        ){comparison}"""
     return where, parameters
 
 
