@@ -19,7 +19,8 @@ python -m iq.inspect history.duckdb browse products
 python -m iq.inspect history.duckdb browse rule_sets
 python -m iq.inspect history.duckdb tree activity
 python -m iq.inspect history.duckdb question activity_types
-python -m iq.inspect history.duckdb journey 1
+python -m iq.inspect history.duckdb journey 4
+python -m underwriting.replay history.duckdb 4
 python -m iq.run history.duckdb baseline
 python -m iq.run history.duckdb mock
 python -m evaluation.compare history.duckdb
